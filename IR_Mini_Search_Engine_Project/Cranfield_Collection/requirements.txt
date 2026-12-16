@@ -1,0 +1,13 @@
+# Mini search engine project: Python packages
+#
+# starter.py and verify_data.py need only the standard library, except for the
+# optional baseline run, which uses rank_bm25.
+#
+#     pip install -r requirements.txt
+
+numpy>=1.24
+nltk>=3.8
+rank_bm25>=0.2.2        # for CHECKING your own BM25 only, never for submission
+
+# For milestone M6, only if your group chooses dense retrieval:
+# sentence-transformers>=2.2
