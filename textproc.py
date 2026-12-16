@@ -1,13 +1,18 @@
 
 
 import re
+from pathlib import Path
 from nltk.stem import PorterStemmer
 
 stemmer = PorterStemmer()
 stem_cache = {}
 
 
-def load_stopwords(path="english_stopwords.txt"):
+def load_stopwords(path=None):
+    if path is None:
+        path = Path(__file__).resolve().parent / "english_stopwords.txt"
+    else:
+        path = Path(path)
     with open(path, "r", encoding="utf-8") as file:
         return set(word.strip().lower() for word in file if word.strip())
 
