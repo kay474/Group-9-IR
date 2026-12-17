@@ -1,180 +1,169 @@
-# Information Retrieval Project — M3
+# UBaSearch – Milestone 3: Boolean and Phrase Query Operations
 
-## 1. Project Overview
+**Course:** Information Retrieval  
+**Project:** Mini Search Engine Project  
+**Institution:** University of Bamenda  
+**Academic Year:** 2026/2027
 
-This project implements the third milestone (M3) of the UBaSearch
-Information Retrieval system: **Boolean and phrase query processing** on
-top of the positional inverted index built by Pair 1.
+## 1. Overview
 
--   **M3:** Support Boolean (`AND`, `OR`, `AND NOT`) and quoted phrase
-    (`"..."`) queries, answered directly from the inverted index using
-    the postings-merge algorithms of Lecture 2 and the positional-index
-    phrase matching of Lecture 3.
+Milestone 3 implements Boolean and phrase-based query operations for the UBaSearch mini search engine using the Cranfield Collection.
 
-The implementation is written in Python and reuses the data-reading,
-text-preprocessing, and index modules produced by Pair 1 (M1 and M2).
+The implementation builds on the document-processing and inverted-index components developed in Milestones 1 and 2.
 
-## 2. Project Files
+It supports:
+- Boolean AND queries.
+- Boolean OR queries.
+- Boolean NOT queries.
+- Combined Boolean expressions.
+- Parentheses for grouping expressions.
+- Quoted phrase queries.
+- Query validation and error handling.
 
-The main file produced for this milestone is:
+## 2. Pair Members
 
-| File          | Purpose                                                                            |
-| ------------- | ---------------------------------------------------------------------------------- |
-| `query.py`    | Boolean merges, query optimisation, positional phrase search, and query evaluation. |
+- **Yufonyuy Serge Nyuytifo (UBa23E0312):** Boolean query operations, merging of document postings, and query evaluation.
+- **Achucho Noel Mokum (UBa23E0203):** Phrase searching, test cases, and verification against the reference results.
 
-It builds on the modules from Pair 1, which are imported by `query.py`:
+## 3. Project Files
 
-| File           | Purpose (provided by Pair 1)                                        |
-| -------------- | ------------------------------------------------------------------- |
-| `cranfield.py` | Reads the Cranfield documents, queries, and relevance judgments.    |
-| `textproc.py`  | Tokenizes text, removes stop words, and applies Porter stemming.    |
-| `index.py`     | Builds the positional inverted index (`index[term][doc_id] = positions`). |
+The main implementation files are:
 
-All files are kept in the same project folder
-(`IR_Mini_Search_Engine_Project/Cranfield_Collection/`).
+| File | Purpose |
+|---|---|
+| `boolean.py` | Parses and evaluates Boolean and phrase queries. |
+| `app.py` | Provides the command-line search interface. |
+| `inverted_index.pkl` | Saved inverted index from the earlier milestone. |
+| `cranfield.py` | Reads and loads Cranfield documents. |
+| `textproc.py` | Tokenization, stopword processing, and stemming. |
+| `english_stopwords.txt` | English stopword list. |
 
-## 3. M3 — Boolean and Phrase Queries
+The Pair 3 automated tests are located in the repository's top-level `tests/` directory:
+- `tests/test_boolean.py`
+- `tests/test_app_integration.py`
 
-### 3.1 Postings merges (Lecture 2, p. 28)
+## 4. Supported Query Operations
 
-Because the postings lists are sorted by document ID, the Boolean
-operations are implemented as two-pointer merges that walk two sorted
-lists simultaneously, like the merge step of merge sort. Each runs in
-linear time, `O(len(p1) + len(p2))`.
+The search engine supports the following query operators:
 
--   **`intersect(p1, p2)`** — documents present in both lists (`AND`).
--   **`union(p1, p2)`** — documents present in either list (`OR`).
--   **`and_not(p1, p2)`** — documents in `p1` that are not in `p2`
-    (`AND NOT`). A `NOT` on its own is answered as the complement of a
-    postings list against the full set of document IDs.
+| Operator | Meaning | Example |
+|---|---|---|
+| AND | Returns documents containing both terms. | `boundary AND layer` |
+| OR | Returns documents containing either term. | `boundary OR layer` |
+| NOT | Excludes documents containing a term. | `NOT flow` |
+| AND NOT | Combines AND with exclusion. | `boundary AND NOT layer` |
+| Parentheses | Groups query expressions. | `boundary OR (layer AND laminar)` |
+| Quoted phrase | Searches for terms occurring next to each other in the specified order. | `"boundary layer"` |
 
-### 3.2 Query optimisation (Lecture 2, p. 29)
+Operator precedence is:
 
-For a conjunctive query with several `AND`ed terms, the intersections are
-performed **in order of increasing document frequency** (shortest postings
-list first). Every intermediate result is then no longer than the shortest
-list, so all later merges stay cheap. This is implemented in
-`and_terms()`.
+1. NOT
+2. AND
+3. OR
 
-### 3.3 Positional phrase search (Lecture 3, p. 41)
+The implementation requires explicit Boolean operators between terms. For example, use `boundary AND layer`, not `boundary layer`.
 
-A quoted phrase such as `"heat transfer"` is answered from the positional
-index in two steps:
+## 5. Phrase Searching
 
-1.  Intersect the documents that contain **all** the phrase terms.
-2.  Inside each common document, keep it only if some position `p` of the
-    first term has every later term at position `p + 1, p + 2, ...`
-    (consecutive positions).
+Phrase searching checks whether query terms occur consecutively and in the correct order.
 
-The phrase words are passed through the same `textproc.process()`
-pipeline, with the same `(stop, stem)` switches the index was built with,
-so query words always meet indexed terms.
+For example:
+- `"boundary layer"` searches for the phrase in that order.
+- `"layer boundary"` searches for the reverse order.
 
-### 3.4 Boolean query evaluation
+These are different queries and may return different results.
 
-`evaluate_boolean_query()` parses a full query string and evaluates it:
+A separate phrase-search index is constructed with stopword retention so that phrases containing stopwords can be searched without losing their original positional relationships.
 
--   **Tokenising** the query into terms, operators (`AND`, `OR`, `NOT`),
-    parentheses, and quoted phrases.
--   **Implicit `AND`** between adjacent words, so `heat transfer` is
-    treated as `heat AND transfer`.
--   **Precedence** `NOT > AND > OR`, with support for parentheses, using
-    the shunting-yard algorithm to convert the query to postfix form.
--   **Syntax checking** — unclosed quotes, empty phrases, unmatched
-    parentheses, and missing operands raise `QuerySyntaxError`.
+## 6. Running the Search Application
 
-The function returns both the matching document IDs and the positive
-(negation-free) query terms, so the matches can be ranked in M4.
+Run the following commands from the repository root.
 
-### 3.5 M3 verification
+### Install project dependencies
 
-The implementation was checked against the small worked examples in the
-lecture notes and against the exact counts in **Table G.3** of the project
-step-by-step guide (plain pipeline: no stop-word removal, no stemming).
-
-**Fixture tests (known answers):**
-
--   `intersect` of the Brutus/Calpurnia lists from Lecture 2 → `[2, 31]`.
--   The Lecture 2 practical query `new AND road AND NOT bamenda` → `[4]`.
--   The Lecture 3 phrase example `"to be"` → document `4` only.
--   Operator precedence, parentheses, implicit `AND`, a no-match query,
-    and five malformed queries (all raising `QuerySyntaxError`).
-
-**Table G.3 counts (plain pipeline):**
-
-| Query                             | Expected | Got |
-| --------------------------------- | -------:| --: |
-| `boundary`                        |      458 |  458 |
-| `layer`                           |      397 |  397 |
-| `boundary AND layer`              |      358 |  358 |
-| `boundary OR layer`               |      497 |  497 |
-| `boundary AND NOT layer`          |      100 |  100 |
-| `"heat transfer"`                 |      180 |  180 |
-| `heat AND transfer`               |      183 |  183 |
-| `supersonic OR hypersonic`        |      408 |  408 |
-| `NOT flow`                        |      698 |  698 |
-| `"boundary layer"`                |      352 |  352 |
-| `"mach number"`                   |      300 |  300 |
-| `"boundary layer" AND NOT laminar`|      173 |  173 |
-
-**Phrase checkpoint:** the first five documents for `"heat transfer"` are
-`[12, 21, 22, 23, 24]`, matching the guide.
-
-The verification output was:
-
-``` text
-Fixture tests passed (merges, phrase, precedence, syntax errors).
-
-Index statistics (plain pipeline, cross-check with Table G.2):
-  Vocabulary: 7467 (guide: 7,467)
-  Postings: 122680 (guide: 122,680)
-  Tokens: 242776 (guide: 242,776)
-  Documents: 1400 (guide: 1,400)
-
-TABLE G.3: ALL CHECKS PASSED
-'heat transfer' first five docs: [12, 21, 22, 23, 24] -> OK
+```bash
+pip install -r IR_Mini_Search_Engine_Project/Cranfield_Collection/requirements.txt
 ```
 
-The index statistics also match Table G.2 of the guide, confirming that
-the underlying index from Pair 1 is correct and that M3 is building on a
-sound foundation.
+### Start the application
 
-## 4. How to Run
-
-Run the verification from the project folder
-(`IR_Mini_Search_Engine_Project/Cranfield_Collection/`):
-
-``` bash
-python query.py
+```bash
+python3 IR_Mini_Search_Engine_Project/Cranfield_Collection/app.py
 ```
 
-This runs the fixture tests, rebuilds the plain-pipeline index from the
-Cranfield collection, and prints the Table G.3 checks. Make sure the
-Cranfield data files, the stop-word file, and the Pair 1 modules
-(`cranfield.py`, `textproc.py`, `index.py`) are present in the same
-folder.
+Enter a query when prompted.
 
-## 5. Current Progress
+Example queries:
 
-| Milestone | Work completed                                                                    |
-| --------- | --------------------------------------------------------------------------------- |
-| M3        | `AND`, `OR`, and `AND NOT` implemented as two-pointer postings merges.            |
-| M3        | Query optimisation: `AND` terms processed shortest-list-first.                    |
-| M3        | Quoted phrase search implemented from the positional index.                       |
-| M3        | Boolean evaluation with precedence, parentheses, implicit `AND`, and syntax errors.|
-| M3        | All Table G.3 counts and the phrase checkpoint verified on the full collection.   |
+```text
+boundary AND layer
+boundary OR layer
+boundary AND NOT layer
+"boundary layer"
+boundary OR (layer AND laminar)
+NOT flow
+```
 
-**M3 has been implemented and its verification checks have passed.** The
-next step is integration with the command-line interface (`main.py`),
-which will call `is_structured_query()` and `evaluate_boolean_query()` so
-that Boolean and phrase queries can be issued from the terminal.
+The application displays matching document IDs, titles, and text snippets. Enter `exit` or `quit` to close the application.
 
-## 6. Member Contributions
+## 7. Running the Automated Tests
 
-| Member                          | Contribution                                                                 |
-| ------------------------------- | ---------------------------------------------------------------------------- |
-| Yufonyuy Serge Nyuytifo         | Implemented the Boolean postings merges (`intersect`, `union`, `and_not`), the |
-| (`UBa23E0312`)                  | shortest-list-first query optimisation, and the Boolean query evaluator      |
-|                                 | (tokenising, precedence, parentheses, syntax errors).                        |
-| Achucho Noel Mokum (`UBa23E0203`)| Implemented positional phrase search and prepared the test cases, including  |
-|                                 | the Table G.3 counts and the `"heat transfer"` checkpoint.                   |
+From the repository root, run:
+
+```bash
+PYTHONPATH=IR_Mini_Search_Engine_Project/Cranfield_Collection python3 -m unittest discover -s tests -v
+```
+
+The tests cover:
+- AND, OR, and NOT operations.
+- Combined expressions and operator precedence.
+- Parentheses and double negation.
+- Phrase matching and phrase order.
+- Empty, unknown, and malformed queries.
+- Integration with the Cranfield document collection.
+- Loading and querying the saved inverted index.
+
+The current test suite contains 18 tests.
+
+## 8. Reference Verification: Table G.3
+
+The Boolean and phrase-search implementation is checked against the reference document counts in Table G.3 of the project guide.
+
+The expected counts are:
+
+| Query | Expected documents |
+|---|---:|
+| `boundary` | 458 |
+| `layer` | 397 |
+| `boundary AND layer` | 358 |
+| `boundary OR layer` | 497 |
+| `boundary AND NOT layer` | 100 |
+| `heat AND transfer` | 183 |
+| `supersonic OR hypersonic` | 408 |
+| `NOT flow` | 698 |
+| `"boundary layer"` | 352 |
+| `"heat transfer"` | 180 |
+| `"mach number"` | 300 |
+| `"boundary layer" AND NOT laminar` | 173 |
+
+The phrase-search checkpoint for `"heat transfer"` expects the first five document IDs:
+
+```text
+[12, 21, 22, 23, 24]
+```
+
+These reference checks use the plain, unstemmed test index specified for Table G.3. The application itself uses the project's processed index, so its live query counts are not necessarily identical to the reference counts.
+
+## 9. Implementation Notes and Scope
+
+The implementation uses the existing Cranfield document-processing and indexing components.
+
+Boolean expressions are parsed and evaluated with operator precedence and parentheses support. Phrase queries use positional information to verify consecutive terms in the correct order.
+
+This milestone implements Boolean and phrase retrieval. It does not yet implement the TF-IDF or BM25 ranking required in the later ranking milestone.
+
+## 10. Conclusion
+
+Milestone 3 provides Boolean query processing, phrase searching, and a command-line interface for retrieving documents from the Cranfield Collection.
+
+The implementation is supported by automated unit and integration tests and reference-count verification against Table G.3 of the project guide.
